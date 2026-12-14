@@ -1,5 +1,6 @@
 name: Extract and organize ZIP
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -41,7 +42,7 @@ jobs:
                   tmp = Path(td)
                   extracted = []
                   for info, p in zip(infos, names):
-                      rel = Path(* (p.parts[1:] if strip else p.parts))
+                      rel = Path(*(p.parts[1:] if strip else p.parts))
                       if not rel.parts:
                           continue
                       dest = tmp / rel
@@ -49,7 +50,7 @@ jobs:
                       with z.open(info) as src, dest.open("wb") as dst:
                           shutil.copyfileobj(src, dst)
                       extracted.append(rel.as_posix())
-                  collisions = [s for s in extracted if (Path(s).exists() and Path(s).is_file())]
+                  collisions = [s for s in extracted if Path(s).exists() and Path(s).is_file()]
                   if collisions:
                       backup = Path(".zip-extraction-backup")
                       for s in collisions:
@@ -65,16 +66,14 @@ jobs:
                       dst.parent.mkdir(parents=True, exist_ok=True)
                       shutil.copy2(src, dst)
           report = [
-              "# Relatório de extração",
-              "",
+              "# Relatório de extração", "",
               "- Arquivo de origem: `jarvis-0.9.0.zip`",
               f"- Arquivos extraídos: {len(infos)}",
               f"- Diretório raiz comum removido: {strip or 'não'}",
               "- Estrutura de pastas preservada.",
               "- Arquivo ZIP original mantido no repositório.",
               "- Arquivos preexistentes sobrescritos foram preservados em `.zip-extraction-backup/`.",
-              "",
-              "## Arquivos extraídos",
+              "", "## Arquivos extraídos",
               *[f"- `{s}`" for s in extracted],
           ]
           Path("EXTRACTION_REPORT.md").write_text("\n".join(report) + "\n", encoding="utf-8")
