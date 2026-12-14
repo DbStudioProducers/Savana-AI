@@ -28,7 +28,7 @@ class OfficeTools(private val context: Context, private val guard: PathGuard) : 
                 }
                 context.startActivity(intent)
                 "Deixei o e-mail pronto para o senhor revisar e enviar."
-            } catch (e: Exception) { "ERRO: \${e.message}" }
+            } catch (e: Exception) { "ERRO: ${e.message}" }
         }
         else -> error("desconhecida: $name")
     }

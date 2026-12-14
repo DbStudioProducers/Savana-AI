@@ -32,8 +32,8 @@ class AppTools(private val context: Context) : ToolProvider {
                 ?: return@ToolFunction "Senhor, não encontrei o app '$nome'."
             pm.getLaunchIntentForPackage(alvo.packageName)?.let {
                 context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                "Aberto: \${pm.getApplicationLabel(alvo)}"
-            } ?: "Senhor, não consegui abrir '\${pm.getApplicationLabel(alvo)}'."
+                "Aberto: ${pm.getApplicationLabel(alvo)}"
+            } ?: "Senhor, não consegui abrir '${pm.getApplicationLabel(alvo)}'."
         }
         "close_app" -> ToolFunction(
             "close_app", "Fecha um aplicativo (no Android, apenas volta à tela inicial).",

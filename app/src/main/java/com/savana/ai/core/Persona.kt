@@ -14,7 +14,7 @@ object Persona {
     ): String {
         val name = userName.trim().replace(Regex("\\s+"), " ")
         val owner = if (name.isNotEmpty()) "assistente pessoal de $name" else "seu assistente pessoal"
-        val folders = userFolders.entries.joinToString("; ") { "\${it.key}: \${it.value}" }
+        val folders = userFolders.entries.joinToString("; ") { "${it.key}: ${it.value}" }
         val apps = if (appNames.isNotEmpty()) appNames.joinToString(", ") else "nenhum cadastrado"
         val assistant = assistantName.trim().ifEmpty { "Savana" }
 

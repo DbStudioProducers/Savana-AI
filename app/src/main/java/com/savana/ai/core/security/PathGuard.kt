@@ -14,7 +14,7 @@ class PathGuard(
     private val external: File? = context.getExternalFilesDir(null)
     private val protected: List<File> = buildList {
         add(File("/system")); add(File("/vendor")); add(File("/data"))
-        add(File("/data/data/\${context.packageName}"))
+        add(File("/data/data/${context.packageName}"))
         add(home); add(context.cacheDir)
         external?.let { add(it) }
     }

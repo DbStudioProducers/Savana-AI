@@ -14,7 +14,7 @@ class SystemTools : ToolProvider {
         ) { _ ->
             val now = LocalDateTime.now()
             val dias = listOf("segunda-feira","terca-feira","quarta-feira","quinta-feira","sexta-feira","sabado","domingo")
-            "\${dias[now.dayOfWeek.value - 1]}, \${now.format(DateTimeFormatter.ofPattern("dd/MM/yyyy, HH:mm"))}"
+            "${dias[now.dayOfWeek.value - 1]}, ${now.format(DateTimeFormatter.ofPattern("dd/MM/yyyy, HH:mm"))}"
         }
         else -> error("desconhecida: $name")
     }
