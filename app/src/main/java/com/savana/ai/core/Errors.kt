@@ -26,6 +26,6 @@ object Errors {
         }
 }
 
-class ConfigError(message: String) : Exception(message)
+open class ConfigError(message: String) : Exception(message)
 class ChaveInvalidaError(message: String) : ConfigError(message)
 class SemRespostaError(message: String) : Exception(message)

@@ -38,7 +38,7 @@ class PathGuard(
     fun isProtected(file: File): Boolean {
         if (isNetworkOrDevice(file.path)) return true
         val resolved = safeResolve(file)
-        if (resolved == File(resolved.root ?: "/")) return true
+        if (resolved == File(File.separator)) return true
         return protected.any { base ->
             val b = safeResolve(base)
             resolved == b || resolved.path.startsWith(b.path + File.separator)
