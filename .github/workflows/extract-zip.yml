@@ -50,9 +50,9 @@ jobs:
                       with z.open(info) as src, dest.open("wb") as dst:
                           shutil.copyfileobj(src, dst)
                       extracted.append(rel.as_posix())
-                  collisions = [s for s in extracted if Path(s).exists() and Path(s).is_file()]
+                  collisions = [s for s in extracted if (dest_root / s).exists() and (dest_root / s).is_file()]
                   if collisions:
-                      backup = Path(".zip-extraction-backup")
+                      backup = dest_root / ".zip-extraction-backup"
                       for s in collisions:
                           old = Path(s)
                           saved = backup / old
@@ -60,7 +60,7 @@ jobs:
                           shutil.copy2(old, saved)
                   for s in extracted:
                       src = tmp / s
-                      dst = Path(s)
+                      dst = dest_root / s
                       if dst.exists() and dst.is_dir():
                           raise SystemExit(f"Conflito arquivo/diretório: {s}")
                       dst.parent.mkdir(parents=True, exist_ok=True)
@@ -70,8 +70,9 @@ jobs:
               "- Arquivo de origem: `jarvis-0.9.0.zip`",
               f"- Arquivos extraídos: {len(infos)}",
               f"- Diretório raiz comum removido: {strip or 'não'}",
-              "- Estrutura de pastas preservada.",
+              "- Estrutura de pastas preservada dentro de `Savana-AI/`.",
               "- Arquivo ZIP original mantido no repositório.",
+              "- Conteúdo integral organizado em `Savana-AI/` para evitar conflito com permissões especiais de workflows do GitHub.",
               "- Arquivos preexistentes sobrescritos foram preservados em `.zip-extraction-backup/`.",
               "", "## Arquivos extraídos",
               *[f"- `{s}`" for s in extracted],
