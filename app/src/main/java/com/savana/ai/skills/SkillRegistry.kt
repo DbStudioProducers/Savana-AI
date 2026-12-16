@@ -6,8 +6,8 @@ package com.savana.ai.skills
  */
 class SkillRegistry(
     private val appVersion: String,
-    private val registeredActionIds: () -> Set<String>,
-    private val permissionGrants: SkillPermissionGrants? = null
+    private val permissionGrants: SkillPermissionGrants? = null,
+    private val registeredActionIds: () -> Set<String>
 ) {
     private val records = linkedMapOf<String, SkillRecord>()
 
