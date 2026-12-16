@@ -24,15 +24,21 @@ class ToolRegistry(
     val names: List<String> get() = toolMap.keys.toList()
     fun get(name: String): ToolFunction? = toolMap[name]
 
-    /**
-     * skillId must be supplied whenever a Skill requests execution. Skill calls are denied
-     * closed if the authorizer is not wired. Global tool permission AND Skill grant are required.
-     */
-    suspend fun execute(name: String, args: Map<String, Any?>, skillId: String? = null): String {
-        val func = toolMap[name] ?: return "Ação não permitida."
-        if (skillId != null && skillAuthorizer?.isAuthorized(skillId, name) != true) {
+    /** Execução de ferramenta solicitada pelo núcleo do assistente, não atribuída a uma Skill. */
+    suspend fun execute(name: String, args: Map<String, Any?>): String =
+        executeAuthorized(name, args)
+
+    /** Toda chamada originada de uma Skill deve usar este caminho explícito. */
+    suspend fun executeForSkill(skillId: String, name: String, args: Map<String, Any?>): String {
+        if (skillAuthorizer?.isAuthorized(skillId, name) != true) {
             return "Ação bloqueada: a Skill não está ativa ou não possui a permissão individual necessária."
         }
+        return executeAuthorized(name, args)
+    }
+
+    /** Segunda barreira: permissões globais da ferramenta continuam obrigatórias. */
+    private suspend fun executeAuthorized(name: String, args: Map<String, Any?>): String {
+        val func = toolMap[name] ?: return "Ação não permitida."
         val model = permissions.load()
         if (!permissions.isPermitted(name, model)) return permissions.blockMessage(name)
         return try {
