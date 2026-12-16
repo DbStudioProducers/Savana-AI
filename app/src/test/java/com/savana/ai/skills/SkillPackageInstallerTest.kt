@@ -49,7 +49,7 @@ class SkillPackageInstallerTest {
     @Test
     fun rejectsUnknownFieldsAndUnregisteredActions() {
         val installer = SkillPackageInstaller(newRegistry())
-        val extra = manifest.dropLast(1) + """,\"script\":\"run\"}"""
+        val extra = manifest.dropLast(1) + ""","script":"run"}"""
         assertFalse(installer.install(ByteArrayInputStream(zip("manifest.json", extra))).installed)
 
         val action = manifest.replace("list_folder", "launch_shell")
