@@ -7,7 +7,7 @@ package com.savana.ai.skills
 class SkillRegistry(
     private val appVersion: String,
     private val registeredActionIds: () -> Set<String>,
-    private val onUninstall: (String) -> Unit = {}
+    private val permissionGrants: SkillPermissionGrants? = null
 ) {
     private val records = linkedMapOf<String, SkillRecord>()
 
@@ -42,7 +42,7 @@ class SkillRegistry(
     @Synchronized
     fun uninstall(id: String): Boolean {
         val removed = records.remove(id) != null
-        if (removed) onUninstall(id)
+        if (removed) permissionGrants?.revokeAll(id)
         return removed
     }
 
