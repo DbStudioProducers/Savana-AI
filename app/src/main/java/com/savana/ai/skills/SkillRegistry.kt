@@ -1,15 +1,24 @@
 package com.savana.ai.skills
 
 /**
- * In-memory lifecycle catalog for declarative Skills.
- * Installation and activation are metadata operations only; neither grants permissions.
+ * Catalog lifecycle for declarative Skills. Installation and activation are metadata
+ * operations only; neither grants permissions nor executes code.
  */
 class SkillRegistry(
     private val appVersion: String,
     private val permissionGrants: SkillPermissionGrants? = null,
+    private val catalogStore: SkillCatalogStore? = null,
     private val registeredActionIds: () -> Set<String>
 ) {
     private val records = linkedMapOf<String, SkillRecord>()
+
+    init {
+        // Fail closed on restart: persisted Skills are restored as INSTALLED, never ACTIVE.
+        catalogStore?.loadAll()?.forEach { manifest ->
+            val validation = SkillManifestValidator.validate(manifest, appVersion, registeredActionIds())
+            if (validation.valid) records[manifest.id] = SkillRecord(manifest, SkillStatus.INSTALLED)
+        }
+    }
 
     @Synchronized
     fun install(manifest: SkillManifest): SkillRecord {
@@ -19,7 +28,11 @@ class SkillRegistry(
                 SkillRecord(manifest, SkillStatus.INCOMPATIBLE, validation.errors.joinToString(" "))
             !validation.valid ->
                 SkillRecord(manifest, SkillStatus.ERROR, validation.errors.joinToString(" "))
-            else -> SkillRecord(manifest, SkillStatus.INSTALLED)
+            else -> {
+                val saved = catalogStore?.save(manifest) ?: true
+                if (saved) SkillRecord(manifest, SkillStatus.INSTALLED)
+                else SkillRecord(manifest, SkillStatus.ERROR, "Não foi possível salvar a Skill no armazenamento local.")
+            }
         }
         records[manifest.id] = record
         return record
@@ -42,7 +55,10 @@ class SkillRegistry(
     @Synchronized
     fun uninstall(id: String): Boolean {
         val removed = records.remove(id) != null
-        if (removed) permissionGrants?.revokeAll(id)
+        if (removed) {
+            catalogStore?.remove(id)
+            permissionGrants?.revokeAll(id)
+        }
         return removed
     }
 
