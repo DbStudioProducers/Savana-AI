@@ -1,14 +1,9 @@
 package com.savana.ai.core
 
 import android.content.Context
+import com.savana.ai.core.security.SecretSettingsStore
 
-/**
- * Preferências do Savana AI.
- *
- * Observação de segurança: as chaves ainda usam SharedPreferences comum nesta
- * versão. A migração para armazenamento criptografado será tratada separadamente,
- * com estratégia para preservar configurações existentes.
- */
+/** Preferências do Savana AI. As credenciais são protegidas pelo Android Keystore. */
 data class AppSettings(
     val apiKey: String = "",
     val liveModel: String = "gemini-3.1-flash-live-preview",
@@ -36,8 +31,9 @@ data class AppSettings(
 
         fun load(context: Context): AppSettings {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val keys = SecretSettingsStore.load(context, p)
             return AppSettings(
-                apiKey = p.getString("api_key", "") ?: "",
+                apiKey = keys.gemini,
                 liveModel = p.getString(
                     "live_model",
                     "gemini-3.1-flash-live-preview"
@@ -45,7 +41,7 @@ data class AppSettings(
                 voice = p.getString("voice", "Charon") ?: "Charon",
                 userName = p.getString("user_name", "") ?: "",
                 assistantName = p.getString("assistant_name", "Savana") ?: "Savana",
-                elevenLabsApiKey = p.getString("el_api_key", "") ?: "",
+                elevenLabsApiKey = keys.elevenLabs,
                 elevenLabsVoiceId = p.getString("el_voice_id", "") ?: "",
                 elevenLabsModel = p.getString(
                     "el_model",
@@ -62,13 +58,25 @@ data class AppSettings(
         }
 
         fun save(context: Context, settings: AppSettings) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString("api_key", settings.apiKey)
+            val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            check(
+                SecretSettingsStore.save(
+                    context,
+                    p,
+                    settings.apiKey,
+                    settings.elevenLabsApiKey
+                )
+            ) {
+                "Não foi possível proteger as chaves de API. As credenciais antigas foram preservadas."
+            }
+
+            p.edit()
+                .remove("api_key")
+                .remove("el_api_key")
                 .putString("live_model", settings.liveModel)
                 .putString("voice", settings.voice)
                 .putString("user_name", settings.userName)
                 .putString("assistant_name", settings.assistantName)
-                .putString("el_api_key", settings.elevenLabsApiKey)
                 .putString("el_voice_id", settings.elevenLabsVoiceId)
                 .putString("el_model", settings.elevenLabsModel)
                 .putBoolean("el_pausado", settings.elevenLabsPausado)
