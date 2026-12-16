@@ -59,7 +59,11 @@ object SkillActionPermissions {
         "delete_to_trash" to "files.delete"
     )
 
+    private val permissionlessActions = setOf("current_time")
+
     fun requiredPermission(actionId: String): String? = requirements[actionId]
+    fun isKnownAction(actionId: String): Boolean =
+        actionId in requirements || actionId in permissionlessActions
 }
 
 /** A autorização é reavaliada em toda execução; ACTIVE, por si só, não concede acesso. */
@@ -71,6 +75,7 @@ class SkillExecutionAuthorizer(
         val record = registry.get(skillId) ?: return false
         if (record.status != SkillStatus.ACTIVE) return false
         if (actionId !in record.manifest.actionIds) return false
+        if (!SkillActionPermissions.isKnownAction(actionId)) return false
         val required = SkillActionPermissions.requiredPermission(actionId) ?: return true
         if (required !in record.manifest.requestedPermissions) return false
         return grants.hasGrant(skillId, required)
