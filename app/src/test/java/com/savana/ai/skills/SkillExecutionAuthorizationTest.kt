@@ -19,7 +19,7 @@ class SkillExecutionAuthorizationTest {
 
     private fun setup(): Triple<SkillRegistry, MemoryGrants, SkillExecutionAuthorizer> {
         val grants = MemoryGrants()
-        val registry = SkillRegistry("1.0.0") { setOf("web_search", "current_time") }
+        val registry = SkillRegistry("1.0.0", grants) { setOf("web_search", "current_time") }
         registry.install(SkillManifest(
             id = "example.search", name = "Search", version = "1.0.0",
             description = "Test", minAppVersion = "1.0.0",
@@ -68,6 +68,7 @@ class SkillExecutionAuthorizationTest {
         registry.activate("example.search")
         registry.uninstall("example.search")
         assertFalse(auth.isAuthorized("example.search", "web_search"))
+        assertFalse(grants.hasGrant("example.search", "network.access"))
     }
 
     @Test fun requestedPermissionMustCoverAction() {
