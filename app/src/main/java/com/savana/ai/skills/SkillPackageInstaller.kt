@@ -23,7 +23,7 @@ class SkillPackageInstaller(private val registry: SkillRegistry) {
         catch (_: Exception) { return Result(false, message = "Não foi possível ler o pacote.") }
 
         val manifest = try { parseManifest(manifestBytes) }
-        catch (_: Exception) { return Result(false, message = "manifest.json inválido ou fora do contrato.") }
+        catch (e: Exception) { return Result(false, message = "manifest.json inválido ou fora do contrato: ${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}.") }
 
         if (registry.get(manifest.id) != null)
             return Result(false, manifest.id, message = "Já existe uma Skill instalada com esse identificador.")
