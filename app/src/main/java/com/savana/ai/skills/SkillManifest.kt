@@ -52,6 +52,7 @@ object SkillManifestValidator {
         if (manifest.requestedPermissions.any { it !in knownPermissions }) errors += "A Skill solicita uma permissão desconhecida."
         if (manifest.actionIds.isEmpty()) errors += "A Skill precisa declarar ao menos uma ação."
         if (manifest.actionIds.any { it !in registeredActionIds }) errors += "A Skill referencia uma ação não registrada pelo Savana."
+        if (manifest.actionIds.any { !SkillActionPermissions.isKnownAction(it) }) errors += "A Skill referencia uma ação sem política de permissão definida."
         if (manifest.actionIds.any { action ->
                 SkillActionPermissions.requiredPermission(action)?.let { it !in manifest.requestedPermissions } == true
             }) errors += "A Skill não declarou todas as permissões exigidas pelas ações solicitadas."
