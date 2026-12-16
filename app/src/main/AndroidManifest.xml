@@ -22,7 +22,9 @@
     <application
         android:label="@string/app_name"
         android:icon="@drawable/ic_savana"
-        android:theme="@style/Theme.Savana">
+        android:theme="@style/Theme.Savana"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
 
         <activity
             android:name=".MainActivity"
