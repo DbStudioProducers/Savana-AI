@@ -23,6 +23,7 @@ class SkillPackageInstallerTest {
     @Test fun validPackageInstallsInactive() {
         val registry = registry()
         val result = SkillPackageInstaller(registry).install(ByteArrayInputStream(zip("manifest.json", manifest)))
+        println("SKILL_INSTALL_DIAGNOSTIC: ${result.message}; record=${result.record}; validation=${SkillManifestValidator.validate(SkillManifest(\"sample.notes\", \"Notes\", \"1.0.0\", \"Test skill\", \"1.0.0\", requestedPermissions=setOf(\"files.read\"), actionIds=setOf(\"list_folder\")), \"1.0.0\", setOf(\"list_folder\"))}")
         assertTrue("Install result: ${result.message}; record=${result.record}", result.installed)
         assertEquals(SkillStatus.INSTALLED, registry.get("sample.notes")?.status)
     }
@@ -46,6 +47,7 @@ class SkillPackageInstallerTest {
         val installer = SkillPackageInstaller(registry)
         val bytes = zip("manifest.json", manifest)
         val first = installer.install(ByteArrayInputStream(bytes))
+        println("SKILL_DUPLICATE_DIAGNOSTIC: ${first.message}; record=${first.record}")
         assertTrue("First install result: ${first.message}; record=${first.record}", first.installed)
         assertFalse(installer.install(ByteArrayInputStream(bytes)).installed)
         assertFalse(installer.install(ByteArrayInputStream(ByteArray(1_048_577))).installed)
