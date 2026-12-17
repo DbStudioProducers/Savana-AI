@@ -38,6 +38,18 @@ class SkillRegistry(
         return record
     }
 
+    /**
+     * Atomic duplicate-safe installation for package import.
+     * The existence check and write share the registry monitor, preventing two
+     * concurrent imports from replacing one another after a check-then-install race.
+     * Returns null when the identifier is already present.
+     */
+    @Synchronized
+    fun installIfAbsent(manifest: SkillManifest): SkillRecord? {
+        if (records.containsKey(manifest.id)) return null
+        return install(manifest)
+    }
+
     @Synchronized
     fun activate(id: String): SkillRecord? {
         val current = records[id] ?: return null
