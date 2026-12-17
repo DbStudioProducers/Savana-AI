@@ -2,6 +2,7 @@ package com.savana.ai.skills
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -66,5 +67,20 @@ class SkillPackageInstallerTest {
         assertTrue("First install rejected: ${first.message}", first.installed)
         assertFalse(installer.install(ByteArrayInputStream(bytes)).installed)
         assertFalse(installer.install(ByteArrayInputStream(ByteArray(1_048_577))).installed)
+    }
+
+    @Test
+    fun installIfAbsentDoesNotReplaceExistingSkill() {
+        val registry = newRegistry()
+        val original = SkillManifest(
+            id = "sample.notes", name = "Original", version = "1.0.0",
+            description = "Original manifest", minAppVersion = "1.0.0",
+            requestedPermissions = setOf("files.read"), actionIds = setOf("list_folder")
+        )
+        val replacement = original.copy(name = "Replacement", description = "Must not overwrite")
+
+        assertEquals(SkillStatus.INSTALLED, registry.installIfAbsent(original)?.status)
+        assertNull(registry.installIfAbsent(replacement))
+        assertEquals("Original", registry.get("sample.notes")?.manifest?.name)
     }
 }
