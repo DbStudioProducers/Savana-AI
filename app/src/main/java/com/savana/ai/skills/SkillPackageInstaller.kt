@@ -25,10 +25,8 @@ class SkillPackageInstaller(private val registry: SkillRegistry) {
         val manifest = try { parseManifest(manifestBytes) }
         catch (e: Exception) { return Result(false, message = "manifest.json inválido ou fora do contrato: ${e.javaClass.simpleName}: ${e.message ?: "sem detalhes"}.") }
 
-        if (registry.get(manifest.id) != null)
-            return Result(false, manifest.id, message = "Já existe uma Skill instalada com esse identificador.")
-
-        val record = registry.install(manifest)
+        val record = registry.installIfAbsent(manifest)
+            ?: return Result(false, manifest.id, message = "Já existe uma Skill instalada com esse identificador.")
         val ok = record.status == SkillStatus.INSTALLED
         return Result(ok, manifest.id, record,
             if (ok) "Manifesto instalado. A Skill permanece inativa até ativação explícita."
