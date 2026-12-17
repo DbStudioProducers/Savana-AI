@@ -69,19 +69,8 @@ class PermissionsRepository(context: Context) {
         )
     }
 
-    fun isPermitted(tool: String, model: Model = load()): Boolean {
-        val exigencia = EXIGENCIAS[tool] ?: return false
-        if (exigencia == null) return true
-        val (chave, minimo) = exigencia
-        return when (chave) {
-            CHAVE_ARQUIVOS -> model.arquivos.rank >= FileLevel.fromId(minimo as String).rank
-            CHAVE_APPS -> model.apps
-            CHAVE_INTERNET -> model.internet
-            CHAVE_EMAIL -> model.email
-            CHAVE_OUTROS_DRIVES -> model.outrosDrives
-            else -> false
-        }
-    }
+    fun isPermitted(tool: String, model: Model = load()): Boolean =
+        isToolPermitted(tool, model)
 
     fun blockMessage(tool: String): String {
         val nome = NOMES_AMIGAVEIS[tool] ?: "ação desconhecida"
@@ -100,6 +89,25 @@ class PermissionsRepository(context: Context) {
         const val CHAVE_INTERNET = "internet"
         const val CHAVE_EMAIL = "email"
         const val CHAVE_OUTROS_DRIVES = "outros_drives"
+
+        /**
+         * Política pura para poder verificar as permissões sem depender de Android/SharedPreferences.
+         * Uma ferramenta cadastrada com exigência null não precisa de permissão adicional;
+         * ferramenta ausente do mapa continua bloqueada por padrão.
+         */
+        internal fun isToolPermitted(tool: String, model: Model): Boolean {
+            if (!EXIGENCIAS.containsKey(tool)) return false
+            val exigencia = EXIGENCIAS[tool] ?: return true
+            val (chave, minimo) = exigencia
+            return when (chave) {
+                CHAVE_ARQUIVOS -> model.arquivos.rank >= FileLevel.fromId(minimo as String).rank
+                CHAVE_APPS -> model.apps
+                CHAVE_INTERNET -> model.internet
+                CHAVE_EMAIL -> model.email
+                CHAVE_OUTROS_DRIVES -> model.outrosDrives
+                else -> false
+            }
+        }
 
         val EXIGENCIAS: Map<String, Pair<String, Any>?> = mapOf(
             "current_time" to null,
