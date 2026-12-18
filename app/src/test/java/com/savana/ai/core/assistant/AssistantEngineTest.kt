@@ -3,7 +3,7 @@ package com.savana.ai.core.assistant
 import com.savana.ai.core.tools.ToolExecutionGateway
 import com.savana.ai.core.tools.ToolExecutionPort
 import com.savana.ai.core.tools.ToolFunction
-import com.savana.ai.core.tools.ToolOrigin
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -80,5 +80,43 @@ class AssistantEngineTest {
         assertTrue(engine.reply(emptyList(), "x".repeat(AssistantEngine.MAX_USER_CHARS + 1)) is AssistantTurnResult.Text)
         assertTrue(model.received.isEmpty())
         assertTrue(port.executed.isEmpty())
+    }
+
+    @Test
+    fun requestHistoryIsBounded() = runBlocking {
+        val port = FakePort()
+        val model = QueueModel(mutableListOf(AssistantModelResponse(text = "ok")))
+        val engine = AssistantEngine(model, ToolExecutionGateway(port), { emptyList() })
+        val history = (1..(AssistantEngine.MAX_HISTORY_MESSAGES + 7)).map {
+            AssistantMessage(AssistantEngine.ROLE_USER, "mensagem-$it")
+        }
+
+        engine.reply(history, "nova mensagem")
+
+        assertEquals(
+            AssistantEngine.MAX_HISTORY_MESSAGES + 1,
+            model.received.single().size
+        )
+        assertEquals("mensagem-8", model.received.single().first().content)
+    }
+
+    @Test
+    fun cancellationIsNotConvertedIntoAnAssistantError() = runBlocking {
+        val port = FakePort()
+        val model = object : AssistantModel {
+            override suspend fun respond(
+                messages: List<AssistantMessage>,
+                tools: List<ToolFunction>
+            ): AssistantModelResponse = throw CancellationException("cancelled")
+        }
+        val engine = AssistantEngine(model, ToolExecutionGateway(port), { emptyList() })
+
+        var propagated = false
+        try {
+            engine.reply(emptyList(), "teste")
+        } catch (_: CancellationException) {
+            propagated = true
+        }
+        assertTrue(propagated)
     }
 }
