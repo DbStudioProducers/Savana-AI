@@ -1,15 +1,15 @@
 package com.savana.ai.core.tools
 
 /**
- * Explicit provenance for assistant tool requests. Callers must preserve the
- * origin when forwarding a request; Skill requests never use the core route.
+ * Preserva a origem da solicitação até o último ponto antes da execução.
+ * Chamadas de Skills nunca podem cair no caminho privilegiado do assistente.
  */
 sealed class ToolOrigin {
     object Assistant : ToolOrigin()
     data class Skill(val id: String) : ToolOrigin()
 }
 
-class ToolExecutionGateway(private val registry: ToolRegistry) {
+class ToolExecutionGateway(private val registry: ToolExecutionPort) {
     suspend fun execute(
         origin: ToolOrigin,
         name: String,
