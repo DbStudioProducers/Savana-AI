@@ -56,18 +56,24 @@ class GeminiGenerateContentModel(
                         .put("parts", JSONArray().put(JSONObject().put("text", message.content)))
                 )
                 AssistantEngine.ROLE_ASSISTANT -> {
-                    val parts = JSONArray()
-                    if (message.content.isNotBlank()) parts.put(JSONObject().put("text", message.content))
-                    message.toolCalls.forEach { call ->
-                        parts.put(
-                            JSONObject().put(
-                                "functionCall",
-                                JSONObject().put("name", call.name)
-                                    .put("args", JSONObject(call.arguments))
+                    val preserved = message.providerPayload?.takeIf { it.isNotBlank() }
+                    if (preserved != null) {
+                        // Reenvia o conteúdo original do modelo sem descartar metadados exigidos por alguns modelos.
+                        contents.put(JSONObject(preserved))
+                    } else {
+                        val parts = JSONArray()
+                        if (message.content.isNotBlank()) parts.put(JSONObject().put("text", message.content))
+                        message.toolCalls.forEach { call ->
+                            parts.put(
+                                JSONObject().put(
+                                    "functionCall",
+                                    JSONObject().put("name", call.name)
+                                        .put("args", JSONObject(call.arguments))
+                                )
                             )
-                        )
+                        }
+                        if (parts.length() > 0) contents.put(JSONObject().put("role", "model").put("parts", parts))
                     }
-                    if (parts.length() > 0) contents.put(JSONObject().put("role", "model").put("parts", parts))
                 }
                 AssistantEngine.ROLE_TOOL -> {
                     val functionName = message.toolName ?: return@forEach
@@ -141,7 +147,7 @@ class GeminiGenerateContentModel(
                 arguments = args
             )
         }
-        return AssistantModelResponse(text = text.toString().ifBlank { null }, toolCalls = calls)
+        return AssistantModelResponse(\n            text = text.toString().ifBlank { null },\n            toolCalls = calls,\n            providerPayload = candidates.optJSONObject(0)?.optJSONObject("content")?.toString()\n        )
     }
 
     companion object {
