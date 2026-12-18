@@ -25,17 +25,19 @@ internal object SecretSettingsStore {
     private const val PREFS = "savana_secure_settings"
     private const val GEMINI = "gemini_api_key"
     private const val ELEVENLABS = "elevenlabs_api_key"
+    private const val NVIDIA_NIM = "nvidia_nim_api_key"
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
 
-    data class Keys(val gemini: String, val elevenLabs: String)
+    data class Keys(val gemini: String, val elevenLabs: String, val nvidiaNim: String = "")
 
     @Synchronized
     fun load(context: Context, legacy: SharedPreferences): Keys {
         val secure = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return Keys(
             readOrMigrate(context, secure, legacy, GEMINI, "api_key"),
-            readOrMigrate(context, secure, legacy, ELEVENLABS, "el_api_key")
+            readOrMigrate(context, secure, legacy, ELEVENLABS, "el_api_key"),
+            readOrMigrate(context, secure, legacy, NVIDIA_NIM, "nvidia_nim_api_key")
         )
     }
 
@@ -48,7 +50,8 @@ internal object SecretSettingsStore {
         context: Context,
         legacy: SharedPreferences,
         gemini: String,
-        elevenLabs: String
+        elevenLabs: String,
+        nvidiaNim: String = ""
     ): Boolean {
         return try {
             val secure = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -57,12 +60,15 @@ internal object SecretSettingsStore {
             else editor.putString(GEMINI, encrypt(getKey(), gemini))
             if (elevenLabs.isBlank()) editor.remove(ELEVENLABS)
             else editor.putString(ELEVENLABS, encrypt(getKey(), elevenLabs))
+            if (nvidiaNim.isBlank()) editor.remove(NVIDIA_NIM)
+            else editor.putString(NVIDIA_NIM, encrypt(getKey(), nvidiaNim))
 
             if (!editor.commit()) return false
 
             val geminiVerified = verify(secure, GEMINI, gemini)
             val elevenLabsVerified = verify(secure, ELEVENLABS, elevenLabs)
-            if (!geminiVerified || !elevenLabsVerified) return false
+            val nvidiaVerified = verify(secure, NVIDIA_NIM, nvidiaNim)
+            if (!geminiVerified || !elevenLabsVerified || !nvidiaVerified) return false
 
             // Only remove legacy values after both secure values have been verified.
             legacy.edit().remove("api_key").remove("el_api_key").commit()
