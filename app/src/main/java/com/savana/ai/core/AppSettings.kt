@@ -12,6 +12,8 @@ data class AppSettings(
     val assistantName: String = "Savana",
     val elevenLabsApiKey: String = "",
     val nvidiaNimApiKey: String = "",
+    val assistantProvider: String = PROVIDER_GEMINI,
+    val nvidiaNimModel: String = "meta/llama-3.1-70b-instruct",
     val elevenLabsVoiceId: String = "",
     val elevenLabsModel: String = "eleven_flash_v2_5",
     val elevenLabsPausado: Boolean = false,
@@ -28,27 +30,34 @@ data class AppSettings(
     val usesElevenLabs: Boolean get() = elevenLabsConfigurado && !elevenLabsPausado
 
     companion object {
+        const val PROVIDER_GEMINI = "gemini"
+        const val PROVIDER_NVIDIA_NIM = "nvidia_nim"
         private const val PREFS = "savana_settings"
 
         fun load(context: Context): AppSettings {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val keys = SecretSettingsStore.load(context, p)
+            val provider = p.getString("assistant_provider", PROVIDER_GEMINI)
+                ?: PROVIDER_GEMINI
             return AppSettings(
                 apiKey = keys.gemini,
-                liveModel = p.getString(
-                    "live_model",
-                    "gemini-3.1-flash-live-preview"
-                ) ?: "gemini-3.1-flash-live-preview",
+                liveModel = p.getString("live_model", "gemini-3.1-flash-live-preview")
+                    ?: "gemini-3.1-flash-live-preview",
                 voice = p.getString("voice", "Charon") ?: "Charon",
                 userName = p.getString("user_name", "") ?: "",
                 assistantName = p.getString("assistant_name", "Savana") ?: "Savana",
                 elevenLabsApiKey = keys.elevenLabs,
                 nvidiaNimApiKey = keys.nvidiaNim,
+                assistantProvider = provider.takeIf {
+                    it == PROVIDER_GEMINI || it == PROVIDER_NVIDIA_NIM
+                } ?: PROVIDER_GEMINI,
+                nvidiaNimModel = p.getString(
+                    "nvidia_nim_model",
+                    "meta/llama-3.1-70b-instruct"
+                ) ?: "meta/llama-3.1-70b-instruct",
                 elevenLabsVoiceId = p.getString("el_voice_id", "") ?: "",
-                elevenLabsModel = p.getString(
-                    "el_model",
-                    "eleven_flash_v2_5"
-                ) ?: "eleven_flash_v2_5",
+                elevenLabsModel = p.getString("el_model", "eleven_flash_v2_5")
+                    ?: "eleven_flash_v2_5",
                 elevenLabsPausado = p.getBoolean("el_pausado", false),
                 silenceMs = p.getInt("silence_ms", 500),
                 headphones = p.getBoolean("headphones", false),
@@ -60,6 +69,15 @@ data class AppSettings(
         }
 
         fun save(context: Context, settings: AppSettings) {
+            require(settings.assistantProvider == PROVIDER_GEMINI ||
+                settings.assistantProvider == PROVIDER_NVIDIA_NIM) {
+                "Provedor de IA inválido."
+            }
+            require(settings.nvidiaNimModel.isNotBlank() &&
+                settings.nvidiaNimModel.length <= 200) {
+                "Identificador de modelo NVIDIA inválido."
+            }
+
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             check(
                 SecretSettingsStore.save(
@@ -80,6 +98,8 @@ data class AppSettings(
                 .putString("voice", settings.voice)
                 .putString("user_name", settings.userName)
                 .putString("assistant_name", settings.assistantName)
+                .putString("assistant_provider", settings.assistantProvider)
+                .putString("nvidia_nim_model", settings.nvidiaNimModel)
                 .putString("el_voice_id", settings.elevenLabsVoiceId)
                 .putString("el_model", settings.elevenLabsModel)
                 .putBoolean("el_pausado", settings.elevenLabsPausado)
