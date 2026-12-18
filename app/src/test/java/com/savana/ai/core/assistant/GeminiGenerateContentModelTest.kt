@@ -53,6 +53,30 @@ class GeminiGenerateContentModelTest {
     }
 
     @Test
+    fun preservesProviderPayloadForFollowUpFunctionResponse() {
+        val model = model()
+        val rawModelContent = """{"role":"model","parts":[{"functionCall":{"name":"open_app","args":{"nome":"Relógio"},"thoughtSignature":"signed-metadata"}}]}"""
+        val request = model.buildRequest(
+            listOf(
+                AssistantMessage(
+                    role = AssistantEngine.ROLE_ASSISTANT,
+                    content = "",
+                    toolCalls = listOf(AssistantToolCall("id", "open_app", mapOf("nome" to "Relógio"))),
+                    providerPayload = rawModelContent
+                ),
+                AssistantMessage(AssistantEngine.ROLE_TOOL, "Aberto.", toolName = "open_app")
+            ),
+            emptyList()
+        )
+        val sentModelTurn = request.getJSONArray("contents").getJSONObject(0)
+        assertEquals(
+            "signed-metadata",
+            sentModelTurn.getJSONArray("parts").getJSONObject(0)
+                .getJSONObject("functionCall").getString("thoughtSignature")
+        )
+    }
+
+    @Test
     fun sendsApiKeyInHeaderAndReturnsParsedResponse() = runBlocking {
         var capturedUrl = ""
         var capturedKey = ""
