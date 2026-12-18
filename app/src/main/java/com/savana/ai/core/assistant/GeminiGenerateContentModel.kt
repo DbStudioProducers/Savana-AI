@@ -147,7 +147,11 @@ class GeminiGenerateContentModel(
                 arguments = args
             )
         }
-        return AssistantModelResponse(\n            text = text.toString().ifBlank { null },\n            toolCalls = calls,\n            providerPayload = candidates.optJSONObject(0)?.optJSONObject("content")?.toString()\n        )
+        return AssistantModelResponse(
+            text = text.toString().ifBlank { null },
+            toolCalls = calls,
+            providerPayload = candidates.optJSONObject(0)?.optJSONObject("content")?.toString()
+        )
     }
 
     companion object {
