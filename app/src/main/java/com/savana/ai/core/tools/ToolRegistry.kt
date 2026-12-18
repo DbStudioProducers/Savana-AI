@@ -6,17 +6,20 @@ import com.savana.ai.core.security.PathGuard
 import com.savana.ai.skills.SkillExecutionAuthorizer
 import kotlinx.coroutines.withTimeout
 
-/** Registro das ferramentas: lista fechada de ações que a IA pode chamar. */
+/** Registro fechado de ferramentas e ponto único de aplicação das permissões. */
 class ToolRegistry(
     private val permissions: PermissionsRepository,
     val guard: PathGuard,
     private val tools: List<ToolProvider>,
     private val skillAuthorizer: SkillExecutionAuthorizer? = null
-) {
+) : ToolExecutionPort {
     private val toolMap: Map<String, ToolFunction> = buildMap {
         for (provider in tools) for (name in provider.toolNames) {
+            require(name.isNotBlank()) { "nome de ferramenta vazio" }
             if (containsKey(name)) error("ferramenta duplicada: $name")
-            put(name, provider.getFunction(name))
+            val function = provider.getFunction(name)
+            require(function.name == name) { "identificador divergente para ferramenta: $name" }
+            put(name, function)
         }
     }
 
@@ -24,19 +27,18 @@ class ToolRegistry(
     val names: List<String> get() = toolMap.keys.toList()
     fun get(name: String): ToolFunction? = toolMap[name]
 
-    /** Execução de ferramenta solicitada pelo núcleo do assistente, não atribuída a uma Skill. */
-    suspend fun execute(name: String, args: Map<String, Any?>): String =
+    /** Chamadas do núcleo do assistente ainda passam pela permissão global. */
+    override suspend fun execute(name: String, args: Map<String, Any?>): String =
         executeAuthorized(name, args)
 
-    /** Toda chamada originada de uma Skill deve usar este caminho explícito. */
-    suspend fun executeForSkill(skillId: String, name: String, args: Map<String, Any?>): String {
+    /** Chamadas de Skills exigem autorização individual antes da permissão global. */
+    override suspend fun executeForSkill(skillId: String, name: String, args: Map<String, Any?>): String {
         if (skillAuthorizer?.isAuthorized(skillId, name) != true) {
             return "Ação bloqueada: a Skill não está ativa ou não possui a permissão individual necessária."
         }
         return executeAuthorized(name, args)
     }
 
-    /** Segunda barreira: permissões globais da ferramenta continuam obrigatórias. */
     private suspend fun executeAuthorized(name: String, args: Map<String, Any?>): String {
         val func = toolMap[name] ?: return "Ação não permitida."
         val model = permissions.load()
@@ -54,6 +56,12 @@ class ToolRegistry(
         "delete_to_trash" -> 120
         else -> 20
     }
+}
+
+/** Contrato pequeno que permite testar o roteamento sem depender do Android. */
+interface ToolExecutionPort {
+    suspend fun execute(name: String, args: Map<String, Any?>): String
+    suspend fun executeForSkill(skillId: String, name: String, args: Map<String, Any?>): String
 }
 
 interface ToolProvider {
