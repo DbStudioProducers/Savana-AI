@@ -50,7 +50,8 @@ class AssistantEngine(
             messages += AssistantMessage(
                 role = ROLE_ASSISTANT,
                 content = response.text.orEmpty(),
-                toolCalls = response.toolCalls
+                toolCalls = response.toolCalls,
+                providerPayload = response.providerPayload
             )
 
             for (call in response.toolCalls) {
@@ -106,7 +107,9 @@ data class AssistantMessage(
     val content: String,
     val toolCallId: String? = null,
     val toolName: String? = null,
-    val toolCalls: List<AssistantToolCall> = emptyList()
+    val toolCalls: List<AssistantToolCall> = emptyList(),
+    /** Conteúdo bruto do provedor, preservado para metadados como thought signatures. */
+    val providerPayload: String? = null
 )
 
 data class AssistantToolCall(
@@ -117,7 +120,8 @@ data class AssistantToolCall(
 
 data class AssistantModelResponse(
     val text: String? = null,
-    val toolCalls: List<AssistantToolCall> = emptyList()
+    val toolCalls: List<AssistantToolCall> = emptyList(),
+    val providerPayload: String? = null
 )
 
 sealed class AssistantTurnResult {
