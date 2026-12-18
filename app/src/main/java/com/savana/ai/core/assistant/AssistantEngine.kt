@@ -3,10 +3,11 @@ package com.savana.ai.core.assistant
 import com.savana.ai.core.tools.ToolExecutionGateway
 import com.savana.ai.core.tools.ToolFunction
 import com.savana.ai.core.tools.ToolOrigin
+import kotlinx.coroutines.CancellationException
 
 /**
  * Orquestra um turno de conversa e um número limitado de chamadas de ferramentas.
- * A implementação concreta do modelo fica atrás de AssistantModel (Gemini, local etc.).
+ * A implementação concreta do modelo fica atrás de AssistantModel (Gemini, NVIDIA etc.).
  */
 class AssistantEngine(
     private val model: AssistantModel,
@@ -27,13 +28,16 @@ class AssistantEngine(
             return AssistantTurnResult.Text("A mensagem é longa demais. Pode dividi-la em partes, senhor.")
         }
 
-        val messages = history.toMutableList()
+        // Mantém o contexto limitado para evitar crescimento ilimitado de memória e requisições.
+        val messages = history.takeLast(MAX_HISTORY_MESSAGES).toMutableList()
         messages += AssistantMessage(role = ROLE_USER, content = prompt)
         var callsUsed = 0
 
         repeat(maxToolCallsPerTurn + 1) {
             val response = try {
                 model.respond(messages.toList(), availableTools())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 return AssistantTurnResult.Text("Não consegui obter uma resposta agora. Verifique a conexão e tente novamente, senhor.")
             }
@@ -89,6 +93,7 @@ class AssistantEngine(
         const val DEFAULT_MAX_TOOL_CALLS = 4
         const val MAX_ALLOWED_TOOL_CALLS = 8
         const val MAX_USER_CHARS = 8_000
+        const val MAX_HISTORY_MESSAGES = 40
         const val ROLE_USER = "user"
         const val ROLE_ASSISTANT = "assistant"
         const val ROLE_TOOL = "tool"
