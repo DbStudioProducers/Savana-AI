@@ -2,15 +2,24 @@ package com.savana.ai
 
 import android.app.Application
 import com.savana.ai.core.permissions.PermissionsRepository
+import com.savana.ai.core.security.PathGuard
+import com.savana.ai.core.tools.ToolExecutionGateway
+import com.savana.ai.core.tools.ToolRegistry
+import com.savana.ai.core.tools.android.AppTools
+import com.savana.ai.core.tools.android.FileTools
+import com.savana.ai.core.tools.android.OfficeTools
+import com.savana.ai.core.tools.android.SystemTools
+import com.savana.ai.core.tools.android.WebTools
 import com.savana.ai.skills.SharedPreferencesSkillCatalogStore
+import com.savana.ai.skills.SkillExecutionAuthorizer
 import com.savana.ai.skills.SkillPermissionStore
 import com.savana.ai.skills.SkillRegistry
 
 /**
- * Composition root for app-scoped services.
+ * Composition root dos serviços compartilhados do aplicativo.
  *
- * Skill metadata is restored on process start, but activation is never restored.
- * This class does not request Android permissions or execute Skill actions.
+ * Skills persistidas são restauradas como INSTALLED, nunca ACTIVE.
+ * Nenhuma permissão Android é solicitada automaticamente na inicialização.
  */
 class SavanaApplication : Application() {
 
@@ -20,10 +29,20 @@ class SavanaApplication : Application() {
     lateinit var skillRegistry: SkillRegistry
         private set
 
+    lateinit var permissionsRepository: PermissionsRepository
+        private set
+
+    lateinit var toolRegistry: ToolRegistry
+        private set
+
+    lateinit var toolExecutionGateway: ToolExecutionGateway
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
         skillPermissionStore = SkillPermissionStore(applicationContext)
+        permissionsRepository = PermissionsRepository(applicationContext)
 
         val appVersion = packageManager
             .getPackageInfo(packageName, 0)
@@ -37,6 +56,24 @@ class SavanaApplication : Application() {
             catalogStore = SharedPreferencesSkillCatalogStore(applicationContext),
             registeredActionIds = { PermissionsRepository.EXIGENCIAS.keys }
         )
+
+        val guard = PathGuard(applicationContext) {
+            permissionsRepository.load().outrosDrives
+        }
+        val authorizer = SkillExecutionAuthorizer(skillRegistry, skillPermissionStore)
+        toolRegistry = ToolRegistry(
+            permissions = permissionsRepository,
+            guard = guard,
+            tools = listOf(
+                AppTools(applicationContext),
+                FileTools(applicationContext, guard),
+                OfficeTools(applicationContext, guard),
+                SystemTools(),
+                WebTools(applicationContext)
+            ),
+            skillAuthorizer = authorizer
+        )
+        toolExecutionGateway = ToolExecutionGateway(toolRegistry)
     }
 
     private companion object {
