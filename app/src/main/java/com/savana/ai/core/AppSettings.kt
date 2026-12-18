@@ -11,6 +11,7 @@ data class AppSettings(
     val userName: String = "",
     val assistantName: String = "Savana",
     val elevenLabsApiKey: String = "",
+    val nvidiaNimApiKey: String = "",
     val elevenLabsVoiceId: String = "",
     val elevenLabsModel: String = "eleven_flash_v2_5",
     val elevenLabsPausado: Boolean = false,
@@ -42,6 +43,7 @@ data class AppSettings(
                 userName = p.getString("user_name", "") ?: "",
                 assistantName = p.getString("assistant_name", "Savana") ?: "Savana",
                 elevenLabsApiKey = keys.elevenLabs,
+                nvidiaNimApiKey = keys.nvidiaNim,
                 elevenLabsVoiceId = p.getString("el_voice_id", "") ?: "",
                 elevenLabsModel = p.getString(
                     "el_model",
@@ -64,7 +66,8 @@ data class AppSettings(
                     context,
                     p,
                     settings.apiKey,
-                    settings.elevenLabsApiKey
+                    settings.elevenLabsApiKey,
+                    settings.nvidiaNimApiKey
                 )
             ) {
                 "Não foi possível proteger as chaves de API. As credenciais antigas foram preservadas."
