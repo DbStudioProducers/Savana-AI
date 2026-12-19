@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,22 +36,26 @@ import com.savana.ai.core.assistant.AssistantEngine
 import com.savana.ai.core.assistant.AssistantMessage
 import com.savana.ai.core.assistant.AssistantProviderFactory
 import com.savana.ai.core.assistant.AssistantTurnResult
+import com.savana.ai.core.storage.ConversationStore
+import com.savana.ai.core.storage.StoredConversation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Tela técnica inicial. Mantém o visual neutro até a etapa de identidade visual.
- * As ferramentas do dispositivo ainda não são expostas ao modelo nesta fase.
+ * Tela técnica inicial. O histórico é persistido localmente; o visual permanece neutro.
+ * A sincronização em nuvem ainda não é ativada nesta etapa.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = application as SavanaApplication
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     SavanaAssistantScreen(
                         initialSettings = AppSettings.load(applicationContext),
+                        conversationStore = app.conversationStore,
                         onSaveSettings = { AppSettings.save(applicationContext, it) },
                         onSend = { settings, history, prompt ->
                             val systemPrompt = Persona.buildSystemPrompt(
@@ -62,7 +67,7 @@ class MainActivity : ComponentActivity() {
                             val model = AssistantProviderFactory.create(settings, systemPrompt)
                             val engine = AssistantEngine(
                                 model = model,
-                                gateway = (application as SavanaApplication).toolExecutionGateway,
+                                gateway = app.toolExecutionGateway,
                                 availableTools = { emptyList() }
                             )
                             engine.reply(history, prompt)
@@ -77,6 +82,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SavanaAssistantScreen(
     initialSettings: AppSettings,
+    conversationStore: ConversationStore,
     onSaveSettings: (AppSettings) -> Unit,
     onSend: suspend (AppSettings, List<AssistantMessage>, String) -> AssistantTurnResult
 ) {
@@ -87,16 +93,65 @@ private fun SavanaAssistantScreen(
     var provider by remember { mutableStateOf(initialSettings.assistantProvider) }
     var prompt by remember { mutableStateOf("") }
     var history by remember { mutableStateOf(emptyList<AssistantMessage>()) }
+    var activeConversationId by remember { mutableStateOf<String?>(null) }
+    var conversationTitle by remember { mutableStateOf("Carregando histórico...") }
     var status by remember { mutableStateOf("Configure um provedor para iniciar.") }
     var sending by remember { mutableStateOf(false) }
+    var storageReady by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+
+    LaunchedEffect(conversationStore) {
+        try {
+            val conversation = withContext(Dispatchers.IO) {
+                conversationStore.list().firstOrNull()
+                    ?: conversationStore.get(conversationStore.create("Nova conversa", "Geral"))
+            }
+            if (conversation != null) {
+                activeConversationId = conversation.id
+                conversationTitle = conversation.title
+                history = conversation.messages.map {
+                    AssistantMessage(role = it.role, content = it.content)
+                }
+                status = "Histórico local carregado."
+            }
+            storageReady = true
+        } catch (error: Exception) {
+            status = error.message ?: "Não foi possível abrir o histórico local."
+            storageReady = false
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Savana AI — núcleo de conversa", style = MaterialTheme.typography.titleLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(conversationTitle, style = MaterialTheme.typography.titleSmall)
+            OutlinedButton(
+                enabled = storageReady && !sending,
+                onClick = {
+                    scope.launch {
+                        try {
+                            val conversation = withContext(Dispatchers.IO) {
+                                conversationStore.get(conversationStore.create("Nova conversa", "Geral"))
+                            } ?: error("Não foi possível criar a conversa.")
+                            activeConversationId = conversation.id
+                            conversationTitle = conversation.title
+                            history = emptyList()
+                            status = "Nova conversa criada."
+                        } catch (error: Exception) {
+                            status = error.message ?: "Falha ao criar conversa."
+                        }
+                    }
+                }
+            ) { Text("Nova conversa") }
+        }
+
         Text("Provedor de IA", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { provider = AppSettings.PROVIDER_GEMINI }) {
@@ -176,12 +231,13 @@ private fun SavanaAssistantScreen(
             onValueChange = { prompt = it },
             label = { Text("Digite sua mensagem") },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !sending
+            enabled = !sending && storageReady
         )
         Button(
             onClick = {
                 val message = prompt.trim()
-                if (message.isNotEmpty() && !sending) {
+                val conversationId = activeConversationId
+                if (message.isNotEmpty() && !sending && conversationId != null) {
                     val current = settings.copy(
                         apiKey = geminiKey.trim(),
                         nvidiaNimApiKey = nvidiaKey.trim(),
@@ -193,25 +249,59 @@ private fun SavanaAssistantScreen(
                     } else {
                         prompt = ""
                         sending = true
-                        status = "Consultando " + if (provider == AppSettings.PROVIDER_GEMINI) "Gemini..." else "NVIDIA NIM..."
+                        status = "Salvando mensagem e consultando " +
+                            if (provider == AppSettings.PROVIDER_GEMINI) "Gemini..." else "NVIDIA NIM..."
                         scope.launch {
                             try {
+                                withContext(Dispatchers.IO) {
+                                    conversationStore.appendMessage(conversationId, "user", message)
+                                    if (history.isEmpty()) {
+                                        conversationStore.updateMetadata(
+                                            conversationId,
+                                            message.take(60),
+                                            "Geral"
+                                        )
+                                    }
+                                }
+                                if (history.isEmpty()) conversationTitle = message.take(60)
+                                history = history + AssistantMessage(AssistantEngine.ROLE_USER, message)
+
                                 val result = withContext(Dispatchers.IO) {
-                                    onSend(current, history, message)
+                                    onSend(current, history.dropLast(1), message)
                                 }
                                 when (result) {
                                     is AssistantTurnResult.Completed -> {
-                                        history = result.messages
-                                        status = "Resposta recebida."
+                                        withContext(Dispatchers.IO) {
+                                            conversationStore.appendMessage(
+                                                conversationId,
+                                                "assistant",
+                                                result.text
+                                            )
+                                        }
+                                        history = history + AssistantMessage(
+                                            AssistantEngine.ROLE_ASSISTANT,
+                                            result.text
+                                        )
+                                        status = "Resposta recebida e salva localmente."
+                                    }
+                                    is AssistantTurnResult.LimitReached -> {
+                                        withContext(Dispatchers.IO) {
+                                            conversationStore.appendMessage(
+                                                conversationId,
+                                                "assistant",
+                                                result.text
+                                            )
+                                        }
+                                        history = history + AssistantMessage(
+                                            AssistantEngine.ROLE_ASSISTANT,
+                                            result.text
+                                        )
+                                        status = "Resposta parcial salva; limite de ações atingido."
                                     }
                                     is AssistantTurnResult.Text -> status = result.text
-                                    is AssistantTurnResult.LimitReached -> {
-                                        history = result.messages
-                                        status = result.text
-                                    }
                                 }
                             } catch (error: Exception) {
-                                status = error.message ?: "Falha ao consultar o provedor. Verifique a chave e a conexão."
+                                status = error.message ?: "Falha ao consultar o provedor ou salvar a conversa."
                             } finally {
                                 sending = false
                             }
@@ -219,7 +309,7 @@ private fun SavanaAssistantScreen(
                     }
                 }
             },
-            enabled = !sending,
+            enabled = !sending && storageReady && activeConversationId != null,
             modifier = Modifier.fillMaxWidth()
         ) { Text(if (sending) "Aguarde..." else "Enviar") }
     }
