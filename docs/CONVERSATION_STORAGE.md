@@ -14,7 +14,7 @@ A primeira camada é um banco SQLite privado do aplicativo (savana_conversations
 - listagem por assunto e pesquisa por texto;
 - leitura e exclusão de uma conversa.
 
-A implementação inicial é LocalConversationStore. Ela não sincroniza dados e não envia conteúdo para terceiros. A exclusão local usa chave estrangeira com cascata para remover as mensagens associadas.
+A implementação inicial é LocalConversationStore. A tela já restaura a conversa mais recente, permite iniciar outra e grava mensagens localmente. Ela não sincroniza dados e não envia conteúdo para terceiros. A exclusão local usa chave estrangeira com cascata para remover as mensagens associadas.
 
 ## Nuvem — preparada, ainda não conectada
 
@@ -45,7 +45,7 @@ O histórico persistido não deve ter um teto fixo de mensagens. A preparação 
 - [x] Contrato de armazenamento e modelos de dados.
 - [x] Banco local SQLite com CRUD, assunto e busca.
 - [x] Contrato independente para futuro provedor de nuvem.
-- [ ] Conectar o armazenamento ao fluxo da tela de conversa.
+- [x] Conectar o armazenamento local ao fluxo da tela: restauração da conversa mais recente, criação de nova conversa e gravação de mensagens do usuário e do assistente.
 - [ ] Interface para lista, pesquisa, assunto e gerenciamento do histórico.
 - [ ] Resumos e recuperação inteligente de contexto.
 - [ ] Implementar e validar um provedor de nuvem após decisão de produto.
