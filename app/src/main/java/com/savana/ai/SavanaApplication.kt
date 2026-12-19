@@ -3,6 +3,8 @@ package com.savana.ai
 import android.app.Application
 import com.savana.ai.core.permissions.PermissionsRepository
 import com.savana.ai.core.security.PathGuard
+import com.savana.ai.core.storage.LocalConversationStore
+import com.savana.ai.core.storage.ConversationStore
 import com.savana.ai.core.tools.ToolExecutionGateway
 import com.savana.ai.core.tools.ToolRegistry
 import com.savana.ai.core.tools.android.AppTools
@@ -38,11 +40,15 @@ class SavanaApplication : Application() {
     lateinit var toolExecutionGateway: ToolExecutionGateway
         private set
 
+    lateinit var conversationStore: ConversationStore
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
         skillPermissionStore = SkillPermissionStore(applicationContext)
         permissionsRepository = PermissionsRepository(applicationContext)
+        conversationStore = LocalConversationStore(applicationContext)
 
         val appVersion = packageManager
             .getPackageInfo(packageName, 0)
@@ -67,7 +73,7 @@ class SavanaApplication : Application() {
             tools = listOf(
                 AppTools(applicationContext),
                 FileTools(applicationContext, guard),
-                OfficeTools(applicationContext, guard),
+                OfficeTools(applicationContext),
                 SystemTools(),
                 WebTools(applicationContext)
             ),
